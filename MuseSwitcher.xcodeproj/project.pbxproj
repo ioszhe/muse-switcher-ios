@@ -1,0 +1,307 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		E2D2ECE41B08DC7A350B6935 /* MuseSwitcherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF3DA54533CC422FD126D295 /* MuseSwitcherApp.swift */; };
+		41BD96D32043D75DEB07E324 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00FA02D6461B7BBD5FFD1A6B /* Models.swift */; };
+		22717440905FE46A353437A0 /* AppPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44979643B5F9B73F0010B27 /* AppPaths.swift */; };
+		F7C64193674EEE7B1339D0B5 /* StoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206793D6DC3584AEBC5BC14F /* StoreService.swift */; };
+		A322357DB050E99E8DA515DC /* QuotaService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24B68E2B4872856D08A37D9C /* QuotaService.swift */; };
+		E430FC7F069A95402F50168A /* IsolatedSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C26D98D947D1BA17F09197E /* IsolatedSession.swift */; };
+		242310461FE217BC80707FB3 /* SessionPool.swift in Sources */ = {isa = PBXBuildFile; fileRef = D642273465F8E4EB1E14EB68 /* SessionPool.swift */; };
+		0902701C0E1A6C230D97286A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95074AFF3578647E2DADF16E /* Theme.swift */; };
+		2937FCB3E452409AD47E0A0F /* AccountListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE8569DE1EC04C8BC470ECDD /* AccountListView.swift */; };
+		7ECC347FE689F0DD4B5A5475 /* BrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42655F2E0926BA89FA0C2DC0 /* BrowserView.swift */; };
+		842A3D3539863B847764D680 /* PopupSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF3D92ACADFF6F51E7482DC /* PopupSheetView.swift */; };
+		30596ED97D2846C6A514B888 /* Dialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CA7495763EBA800E002733 /* Dialogs.swift */; };
+		BCDEA934D2501353B4C4CE9F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CFDBAC21689581B04CB7ABB5 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		BF3DA54533CC422FD126D295 /* MuseSwitcherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuseSwitcherApp.swift; sourceTree = "<group>"; };
+		00FA02D6461B7BBD5FFD1A6B /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		F44979643B5F9B73F0010B27 /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
+		206793D6DC3584AEBC5BC14F /* StoreService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreService.swift; sourceTree = "<group>"; };
+		24B68E2B4872856D08A37D9C /* QuotaService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaService.swift; sourceTree = "<group>"; };
+		5C26D98D947D1BA17F09197E /* IsolatedSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolatedSession.swift; sourceTree = "<group>"; };
+		D642273465F8E4EB1E14EB68 /* SessionPool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionPool.swift; sourceTree = "<group>"; };
+		95074AFF3578647E2DADF16E /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		BE8569DE1EC04C8BC470ECDD /* AccountListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountListView.swift; sourceTree = "<group>"; };
+		42655F2E0926BA89FA0C2DC0 /* BrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserView.swift; sourceTree = "<group>"; };
+		BCF3D92ACADFF6F51E7482DC /* PopupSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupSheetView.swift; sourceTree = "<group>"; };
+		09CA7495763EBA800E002733 /* Dialogs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dialogs.swift; sourceTree = "<group>"; };
+		CFDBAC21689581B04CB7ABB5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3FB6BD64A997C517BC11CC6E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BA353169CE136B9D2C2CD853 /* MuseSwitcher.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MuseSwitcher.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CF5BDB0BEAFE176F9629192A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		ADCF10F76EBF2A74473E9DC4 = {
+			isa = PBXGroup;
+			children = (
+				26F1EB543D2333922E6164CA /* MuseSwitcher */,
+				5151B46607EBC8890D8DFCC2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		26F1EB543D2333922E6164CA /* MuseSwitcher */ = {
+			isa = PBXGroup;
+			children = (
+				1C48CE29E4E135EE62951B22 /* App */,
+				410188F9DC6E499FEC68BCF6 /* Core */,
+				9C13FD4B3450915EF915444C /* Session */,
+				C0E2252AFA1180F1B1FAB825 /* UI */,
+				CFDBAC21689581B04CB7ABB5 /* Assets.xcassets */,
+				3FB6BD64A997C517BC11CC6E /* Info.plist */,
+			);
+			path = MuseSwitcher;
+			sourceTree = "<group>";
+		};
+		1C48CE29E4E135EE62951B22 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				BF3DA54533CC422FD126D295 /* MuseSwitcherApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		410188F9DC6E499FEC68BCF6 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				00FA02D6461B7BBD5FFD1A6B /* Models.swift */,
+				F44979643B5F9B73F0010B27 /* AppPaths.swift */,
+				206793D6DC3584AEBC5BC14F /* StoreService.swift */,
+				24B68E2B4872856D08A37D9C /* QuotaService.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		9C13FD4B3450915EF915444C /* Session */ = {
+			isa = PBXGroup;
+			children = (
+				5C26D98D947D1BA17F09197E /* IsolatedSession.swift */,
+				D642273465F8E4EB1E14EB68 /* SessionPool.swift */,
+			);
+			path = Session;
+			sourceTree = "<group>";
+		};
+		C0E2252AFA1180F1B1FAB825 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				95074AFF3578647E2DADF16E /* Theme.swift */,
+				BE8569DE1EC04C8BC470ECDD /* AccountListView.swift */,
+				42655F2E0926BA89FA0C2DC0 /* BrowserView.swift */,
+				BCF3D92ACADFF6F51E7482DC /* PopupSheetView.swift */,
+				09CA7495763EBA800E002733 /* Dialogs.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		5151B46607EBC8890D8DFCC2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BA353169CE136B9D2C2CD853 /* MuseSwitcher.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6A9D999D87BD6320DBD398A4 /* MuseSwitcher */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D28A2B497FA98060CD1B56AC /* Build configuration list for PBXNativeTarget "MuseSwitcher" */;
+			buildPhases = (
+				1CDF2F71A52B082132B04DFF /* Sources */,
+				CF5BDB0BEAFE176F9629192A /* Frameworks */,
+				C02F1309AF4906C92F1EAD44 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MuseSwitcher;
+			productName = MuseSwitcher;
+			productReference = BA353169CE136B9D2C2CD853 /* MuseSwitcher.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "MuseSwitcher" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh_CN,
+				en,
+				Base,
+			);
+			mainGroup = ADCF10F76EBF2A74473E9DC4;
+			productRefGroup = 5151B46607EBC8890D8DFCC2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6A9D999D87BD6320DBD398A4 /* MuseSwitcher */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C02F1309AF4906C92F1EAD44 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCDEA934D2501353B4C4CE9F /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1CDF2F71A52B082132B04DFF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E2D2ECE41B08DC7A350B6935 /* MuseSwitcherApp.swift in Sources */,
+				41BD96D32043D75DEB07E324 /* Models.swift in Sources */,
+				22717440905FE46A353437A0 /* AppPaths.swift in Sources */,
+				F7C64193674EEE7B1339D0B5 /* StoreService.swift in Sources */,
+				A322357DB050E99E8DA515DC /* QuotaService.swift in Sources */,
+				E430FC7F069A95402F50168A /* IsolatedSession.swift in Sources */,
+				242310461FE217BC80707FB3 /* SessionPool.swift in Sources */,
+				0902701C0E1A6C230D97286A /* Theme.swift in Sources */,
+				2937FCB3E452409AD47E0A0F /* AccountListView.swift in Sources */,
+				7ECC347FE689F0DD4B5A5475 /* BrowserView.swift in Sources */,
+				842A3D3539863B847764D680 /* PopupSheetView.swift in Sources */,
+				30596ED97D2846C6A514B888 /* Dialogs.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		62C0502E9DD2F4A0E153A290 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A1076DB52F6D567F23A74575 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		33F0C6CCEF74F8BF16BB4617 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 201;
+				INFOPLIST_FILE = MuseSwitcher/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.muse.switcher;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A7FBA4F38FC1C6EE9D9D943B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 201;
+				INFOPLIST_FILE = MuseSwitcher/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.muse.switcher;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "MuseSwitcher" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				62C0502E9DD2F4A0E153A290 /* Debug */,
+				A1076DB52F6D567F23A74575 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D28A2B497FA98060CD1B56AC /* Build configuration list for PBXNativeTarget "MuseSwitcher" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				33F0C6CCEF74F8BF16BB4617 /* Debug */,
+				A7FBA4F38FC1C6EE9D9D943B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}

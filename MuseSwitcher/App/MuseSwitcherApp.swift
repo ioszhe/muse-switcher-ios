@@ -1,0 +1,344 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+@main
+struct MuseSwitcherApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var pool = SessionPool()
+
+    @State private var accounts: [Account] = StoreService.loadAccounts()
+    @State private var quotas: [String: QuotaInfo] = QuotaService.loadCached()
+    @State private var keepAlive: Int = StoreService.loadConfig().keepAlive
+    @State private var searchQuery: String = ""
+    @State private var activeSessionKey: String? = nil
+    @State private var isRefreshingQuotas = false
+
+    @State private var showImportSheet = false
+    @State private var showFileImporter = false
+    @State private var showFileExporter = false
+    @State private var exportDoc = CookieExportDocument(text: "[]")
+    @State private var exportFilename = "cookies.txt"
+    @State private var showSettingsSheet = false
+    @State private var showLogsSheet = false
+    @State private var renameTarget: Account? = nil
+    @State private var resetTarget: Account? = nil
+    @State private var deleteTarget: Account? = nil
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if let key = activeSessionKey, let session = pool.session(for: key) {
+                    let currentAcc = accounts.first { $0.email == session.email }
+                    BrowserView(
+                        session: session,
+                        onBackToList: {
+                            session.autoPersist()
+                            activeSessionKey = nil
+                        },
+                        onCopyURL: { copyURL($0) },
+                        onResetAccount: {
+                            if let acc = currentAcc { resetTarget = acc }
+                        },
+                        onRefreshQuota: {
+                            if let acc = currentAcc { refreshSingleQuota(acc) }
+                        },
+                        onExportCookie: {
+                            if let acc = currentAcc { exportCookie(for: acc) }
+                        },
+                        onCloseSession: {
+                            pool.closeSession(session.email, persist: !session.isBlank)
+                            activeSessionKey = nil
+                        }
+                    )
+                } else {
+                    AccountListView(
+                        items: filteredItems,
+                        totalCount: accounts.count,
+                        activeCount: pool.activeCount,
+                        searchQuery: $searchQuery,
+                        isRefreshingQuotas: isRefreshingQuotas,
+                        statusMessage: pool.statusMessage,
+                        onOpenAccount: { acc in
+                            let s = pool.openAccount(acc)
+                            if let idx = accounts.firstIndex(where: { $0.email == acc.email }) {
+                                accounts[idx].lastUsed = Date().timeIntervalSince1970
+                                StoreService.saveAccounts(accounts)
+                            }
+                            activeSessionKey = s.email
+                        },
+                        onOpenBlank: {
+                            let s = pool.openBlank()
+                            activeSessionKey = s.email
+                        },
+                        onOpenImport: { showImportSheet = true },
+                        onOpenSettings: { showSettingsSheet = true },
+                        onRefreshAllQuotas: { refreshAllQuotas() },
+                        onRefreshSingleQuota: { refreshSingleQuota($0) },
+                        onResetAccount: { resetTarget = $0 },
+                        onExportCookie: { exportCookie(for: $0) },
+                        onRenameAccount: { renameTarget = $0 },
+                        onDeleteAccount: { deleteTarget = $0 },
+                        onMoveAccount: { acc, delta in moveAccount(acc, delta: delta) }
+                    )
+                }
+            }
+            .onAppear {
+                pool.keepAlive = keepAlive
+            }
+            .onChange(of: keepAlive) { _, next in
+                pool.keepAlive = next
+                StoreService.saveConfig(AppConfig(keepAlive: next))
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background || phase == .inactive {
+                    pool.persistAll()
+                }
+            }
+            .sheet(item: Binding(
+                get: { pool.popupStack.last },
+                set: { val in
+                    if val == nil { pool.closeTopPopup() }
+                }
+            )) { popup in
+                PopupSheetView(
+                    controller: popup,
+                    onCopyURL: { copyURL($0) },
+                    onClose: { pool.closeTopPopup() }
+                )
+                .interactiveDismissDisabled(false)
+            }
+            .sheet(isPresented: $showImportSheet) {
+                ImportSheetView(
+                    onPickFile: { showFileImporter = true },
+                    onImportPaste: { hint, raw in importFromText(emailHint: hint, rawText: raw) }
+                )
+            }
+            .sheet(item: $renameTarget) { acc in
+                RenameSheetView(email: acc.email, name: acc.name ?? "") { newName in
+                    if let idx = accounts.firstIndex(where: { $0.email == acc.email }) {
+                        accounts[idx].name = newName.isEmpty ? nil : newName
+                        StoreService.saveAccounts(accounts)
+                    }
+                }
+            }
+            .sheet(isPresented: $showSettingsSheet) {
+                SettingsSheetView(keepAlive: $keepAlive) {
+                    showLogsSheet = true
+                }
+            }
+            .sheet(isPresented: $showLogsSheet) {
+                LogSheetView(logText: AppPaths.readRecentLogs())
+            }
+            .fileImporter(
+                isPresented: $showFileImporter,
+                allowedContentTypes: [.plainText, .json, .data],
+                allowsMultipleSelection: true
+            ) { result in
+                handleFileImport(result)
+            }
+            .fileExporter(
+                isPresented: $showFileExporter,
+                document: exportDoc,
+                contentType: .plainText,
+                defaultFilename: exportFilename
+            ) { res in
+                switch res {
+                case .success:
+                    pool.statusMessage = "已导出 \(exportFilename)"
+                case .failure(let err):
+                    pool.statusMessage = "导出失败：\(err.localizedDescription)"
+                }
+            }
+            .alert("清空重登", isPresented: Binding(
+                get: { resetTarget != nil },
+                set: { if !$0 { resetTarget = nil } }
+            )) {
+                Button("取消", role: .cancel) { resetTarget = nil }
+                Button("清空重登") {
+                    guard let acc = resetTarget else { return }
+                    resetTarget = nil
+                    pool.resetAccount(acc)
+                    let s = pool.openAccount(acc)
+                    activeSessionKey = s.email
+                }
+            } message: {
+                Text("确定清空「\(resetTarget?.displayName ?? "")」的本地会话 Cookie 与缓存并重注快照吗？\n\n设备 ID（hatch:debug:device-id）与设备凭证 Cookie（datr、hatch_native_auth_device、__Host-hatch_one_tap、ig_did）将被保留。")
+            }
+            .alert("删除账号", isPresented: Binding(
+                get: { deleteTarget != nil },
+                set: { if !$0 { deleteTarget = nil } }
+            )) {
+                Button("取消", role: .cancel) { deleteTarget = nil }
+                Button("删除", role: .destructive) {
+                    guard let acc = deleteTarget else { return }
+                    deleteTarget = nil
+                    if activeSessionKey == acc.email { activeSessionKey = nil }
+                    pool.deleteAccountData(acc.email)
+                    accounts.removeAll { $0.email == acc.email }
+                    quotas.removeValue(forKey: acc.email)
+                    StoreService.saveAccounts(accounts)
+                    QuotaService.saveCached(quotas)
+                    pool.statusMessage = "已删除 \(acc.displayName)"
+                }
+            } message: {
+                Text("确定删除「\(deleteTarget?.displayName ?? "")」及其本地隔离数据吗？此操作不可撤销。")
+            }
+        }
+    }
+
+    private var filteredItems: [AccountRowItem] {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return accounts.filter {
+            q.isEmpty ||
+                $0.email.lowercased().contains(q) ||
+                $0.displayName.lowercased().contains(q)
+        }.map { acc in
+            let rtURL = AppPaths.ensureRuntimeCookie(for: acc)
+            let exp = StoreService.deviceExpiry(from: rtURL).map { formatExpiryShort($0.date) }
+            return AccountRowItem(
+                account: acc,
+                quota: quotas[acc.email],
+                isActive: pool.hasSession(acc.email),
+                loginOk: pool.loginStatus[acc.email],
+                deviceExpiryText: exp,
+                hasDeviceId: StoreService.savedDeviceId(acc.email) != nil
+            )
+        }
+    }
+
+    private func copyURL(_ url: String) {
+        guard !url.isEmpty else { return }
+        UIPasteboard.general.string = url
+        pool.statusMessage = "已复制链接"
+    }
+
+    private func upsertCookieAccount(email: String, rawJSON: String) -> Bool {
+        let cookies = StoreService.parseCookiesJSON(rawJSON, filterExpired: false)
+        guard !cookies.isEmpty else { return false }
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanEmail.isEmpty else { return false }
+
+        let impURL = AppPaths.importedCookieURL(cleanEmail)
+        let rtURL = AppPaths.runtimeCookieURL(cleanEmail)
+        StoreService.saveCookies(cookies, to: impURL)
+        StoreService.saveCookies(cookies, to: rtURL)
+
+        if let idx = accounts.firstIndex(where: { $0.email.caseInsensitiveCompare(cleanEmail) == .orderedSame }) {
+            accounts[idx].type = "cookie"
+            accounts[idx].secret = impURL.path
+        } else {
+            accounts.append(Account(email: cleanEmail, type: "cookie", secret: impURL.path))
+        }
+        StoreService.saveAccounts(accounts)
+        return true
+    }
+
+    private func importFromText(emailHint: String, rawText: String) {
+        let cleaned = rawText.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}").union(.whitespacesAndNewlines))
+        if cleaned.hasPrefix("[") {
+            let email = emailHint.isEmpty ? "acct_\(Int(Date().timeIntervalSince1970) % 100000)@cookie" : emailHint
+            if upsertCookieAccount(email: email, rawJSON: cleaned) {
+                pool.statusMessage = "已导入 \(email)"
+            } else {
+                pool.statusMessage = "未解析到有效 Cookie JSON"
+            }
+            return
+        }
+
+        var added = 0
+        for line in cleaned.components(separatedBy: .newlines) {
+            guard let acc = StoreService.parseAccountLine(line) else { continue }
+            if let idx = accounts.firstIndex(where: { $0.email.caseInsensitiveCompare(acc.email) == .orderedSame }) {
+                accounts[idx] = acc
+            } else {
+                accounts.append(acc)
+            }
+            added += 1
+        }
+        if added > 0 {
+            StoreService.saveAccounts(accounts)
+            pool.statusMessage = "已导入 \(added) 个账号"
+        } else {
+            pool.statusMessage = "未识别到有效账号行或 Cookie JSON"
+        }
+    }
+
+    private func handleFileImport(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result else {
+            pool.statusMessage = "文件选择取消或失败"
+            return
+        }
+        var imported = 0
+        for url in urls {
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            guard let raw = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            let cleaned = raw.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}").union(.whitespacesAndNewlines))
+            let stem = url.deletingPathExtension().lastPathComponent
+            if cleaned.hasPrefix("[") {
+                if upsertCookieAccount(email: stem, rawJSON: cleaned) { imported += 1 }
+            } else {
+                for line in cleaned.components(separatedBy: .newlines) {
+                    guard let acc = StoreService.parseAccountLine(line) else { continue }
+                    if let idx = accounts.firstIndex(where: { $0.email.caseInsensitiveCompare(acc.email) == .orderedSame }) {
+                        accounts[idx] = acc
+                    } else {
+                        accounts.append(acc)
+                    }
+                    imported += 1
+                }
+            }
+        }
+        if imported > 0 {
+            StoreService.saveAccounts(accounts)
+            pool.statusMessage = "文件导入成功：\(imported) 个"
+        } else {
+            pool.statusMessage = "未解析到有效账号或 Cookie"
+        }
+    }
+
+    private func exportCookie(for account: Account) {
+        pool.persistAll()
+        let rtURL = AppPaths.ensureRuntimeCookie(for: account)
+        let cookies = StoreService.loadCookies(from: rtURL)
+        exportDoc = CookieExportDocument(text: StoreService.serializeCookies(cookies))
+        exportFilename = "\(account.email).txt"
+        showFileExporter = true
+    }
+
+    private func refreshSingleQuota(_ account: Account) {
+        Task {
+            pool.persistAll()
+            pool.statusMessage = "查询 \(account.displayName) 额度…"
+            let res = await QuotaService.fetchQuota(cookieURL: AppPaths.ensureRuntimeCookie(for: account))
+            if res.ok {
+                quotas[account.email] = res
+                QuotaService.saveCached(quotas)
+                pool.statusMessage = "\(account.displayName): \(res.text)"
+            } else {
+                pool.statusMessage = "\(account.displayName): \(res.error ?? "失败")"
+            }
+        }
+    }
+
+    private func refreshAllQuotas() {
+        guard !isRefreshingQuotas else { return }
+        Task {
+            isRefreshingQuotas = true
+            pool.persistAll()
+            pool.statusMessage = "批量查询额度…"
+            let (updated, okCount, failCount) = await QuotaService.refreshAll(accounts: accounts)
+            quotas = updated
+            pool.statusMessage = "额度完成：成功 \(okCount)，失败 \(failCount)"
+            isRefreshingQuotas = false
+        }
+    }
+
+    private func moveAccount(_ account: Account, delta: Int) {
+        guard let idx = accounts.firstIndex(where: { $0.email == account.email }) else { return }
+        let target = idx + delta
+        guard accounts.indices.contains(target) else { return }
+        accounts.swapAt(idx, target)
+        StoreService.saveAccounts(accounts)
+    }
+}

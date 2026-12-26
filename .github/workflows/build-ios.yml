@@ -1,0 +1,45 @@
+name: Build iOS App
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build unsigned iOS app (Release, iphoneos)
+        run: |
+          xcodebuild \
+            -project MuseSwitcher.xcodeproj \
+            -scheme MuseSwitcher \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/MuseSwitcher.app dist/Payload/
+          cd dist && zip -r muse-switcher-ios-v2.0.1-unsigned.ipa Payload
+          ls -lh dist/muse-switcher-ios-v2.0.1-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-switcher-ios-ipa
+          path: dist/muse-switcher-ios-v2.0.1-unsigned.ipa
+          retention-days: 30
