@@ -51,6 +51,11 @@ struct BrowserView: View {
                         } label: {
                             Label("复制当前链接", systemImage: "doc.on.doc")
                         }
+                        Button {
+                            session.downloadCurrentVideo()
+                        } label: {
+                            Label("保存当前视频", systemImage: "arrow.down.circle")
+                        }
                         if !session.isBlank {
                             Button(action: onRefreshQuota) {
                                 Label("刷额度", systemImage: "arrow.clockwise.circle")

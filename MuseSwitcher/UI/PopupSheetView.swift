@@ -37,6 +37,13 @@ struct PopupSheetView: View {
 
                     Spacer()
 
+                    if controller.controllerHasDirectMedia {
+                        Button { controller.downloadCurrentMedia() } label: {
+                            Image(systemName: "arrow.down.circle")
+                                .font(.system(size: 15))
+                        }
+                    }
+
                     Button { onCopyURL(controller.currentURL) } label: {
                         Image(systemName: "doc.on.doc")
                             .font(.system(size: 14))

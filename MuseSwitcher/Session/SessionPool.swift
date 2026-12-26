@@ -98,6 +98,9 @@ final class SessionPool: ObservableObject {
         s.onError = { [weak self] msg in
             self?.statusMessage = msg
         }
+        s.onStatus = { [weak self] msg in
+            self?.statusMessage = msg
+        }
         s.onOpenPopup = { [weak self] popup in
             DispatchQueue.main.async {
                 self?.popupStack.append(popup)
