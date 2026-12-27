@@ -115,6 +115,8 @@ struct RenameSheetView: View {
 struct SettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var keepAlive: Int
+    var isRefreshingQuotas: Bool
+    var onRefreshAllQuotas: () -> Void
     var onOpenLogs: () -> Void
 
     var body: some View {
@@ -142,6 +144,13 @@ struct SettingsSheetView: View {
                         Text(UIDevice.current.systemVersion)
                             .foregroundStyle(.secondary)
                     }
+                    Button {
+                        onRefreshAllQuotas()
+                        dismiss()
+                    } label: {
+                        Label(isRefreshingQuotas ? "正在批量刷新额度…" : "批量刷全部额度", systemImage: "arrow.clockwise.circle")
+                    }
+                    .disabled(isRefreshingQuotas)
                     Button {
                         dismiss()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {

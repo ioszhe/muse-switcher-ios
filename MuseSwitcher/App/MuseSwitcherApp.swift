@@ -12,6 +12,7 @@ struct MuseSwitcherApp: App {
     @State private var searchQuery: String = ""
     @State private var activeSessionKey: String? = nil
     @State private var isRefreshingQuotas = false
+    @State private var refreshRevision = 0
 
     @State private var showImportSheet = false
     @State private var showFileImporter = false
@@ -72,7 +73,7 @@ struct MuseSwitcherApp: App {
                         },
                         onOpenImport: { showImportSheet = true },
                         onOpenSettings: { showSettingsSheet = true },
-                        onRefreshAllQuotas: { refreshAllQuotas() },
+                        onRefreshAccounts: { refreshAccountsStatus() },
                         onRefreshSingleQuota: { refreshSingleQuota($0) },
                         onResetAccount: { resetTarget = $0 },
                         onExportCookie: { exportCookie(for: $0) },
@@ -122,7 +123,11 @@ struct MuseSwitcherApp: App {
                 }
             }
             .sheet(isPresented: $showSettingsSheet) {
-                SettingsSheetView(keepAlive: $keepAlive) {
+                SettingsSheetView(
+                    keepAlive: $keepAlive,
+                    isRefreshingQuotas: isRefreshingQuotas,
+                    onRefreshAllQuotas: { refreshAllQuotas() }
+                ) {
                     showLogsSheet = true
                 }
             }
@@ -187,6 +192,7 @@ struct MuseSwitcherApp: App {
     }
 
     private var filteredItems: [AccountRowItem] {
+        _ = refreshRevision
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return accounts.filter {
             q.isEmpty ||
@@ -319,6 +325,13 @@ struct MuseSwitcherApp: App {
                 pool.statusMessage = "\(account.displayName): \(res.error ?? "失败")"
             }
         }
+    }
+
+    private func refreshAccountsStatus() {
+        pool.persistAll()
+        accounts = StoreService.loadAccounts()
+        refreshRevision += 1
+        pool.statusMessage = "已刷新账号状态"
     }
 
     private func refreshAllQuotas() {

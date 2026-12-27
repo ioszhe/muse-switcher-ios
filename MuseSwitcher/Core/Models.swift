@@ -44,6 +44,32 @@ struct QuotaInfo: Codable, Equatable {
     var status: String = ""
     var ts: TimeInterval = 0
     var error: String? = nil
+
+    var remainingTokensLabel: String? {
+        let raw = extra.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        if let regex = try? NSRegularExpression(pattern: "\\(([\\d.,]+\\s*[KMBT]?)\\s*tokens?\\s*left\\)", options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+           let r = Range(match.range(at: 1), in: raw) {
+            let num = raw[r].replacingOccurrences(of: " ", with: "")
+            return "剩\(num) tokens"
+        }
+        if let regex = try? NSRegularExpression(pattern: "\\(([^)]*left[^)]*)\\)", options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+           let r = Range(match.range(at: 1), in: raw) {
+            let inner = String(raw[r]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !inner.isEmpty { return inner }
+        }
+        return nil
+    }
+
+    var listDisplayText: String {
+        let base = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let rem = remainingTokensLabel {
+            return base.isEmpty ? rem : "\(base) · \(rem)"
+        }
+        return base
+    }
 }
 
 struct CookieItem: Codable, Equatable {

@@ -22,7 +22,7 @@ struct AccountListView: View {
     var onOpenBlank: () -> Void
     var onOpenImport: () -> Void
     var onOpenSettings: () -> Void
-    var onRefreshAllQuotas: () -> Void
+    var onRefreshAccounts: () -> Void
     var onRefreshSingleQuota: (Account) -> Void
     var onResetAccount: (Account) -> Void
     var onExportCookie: (Account) -> Void
@@ -75,13 +75,13 @@ struct AccountListView: View {
                             .frame(width: 32, height: 32)
                     }
 
-                    Button(action: onRefreshAllQuotas) {
+                    Button(action: onRefreshAccounts) {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(isRefreshingQuotas ? MuseColors.textMuted : MuseColors.accentBlue)
+                            .foregroundStyle(MuseColors.accentBlue)
                             .frame(width: 32, height: 32)
                     }
-                    .disabled(isRefreshingQuotas)
+                    .accessibilityLabel("刷新账号状态")
 
                     Button(action: onOpenSettings) {
                         Image(systemName: "gearshape")
@@ -254,7 +254,7 @@ private struct AccountCardView: View {
                     }
 
                     HStack(spacing: 8) {
-                        Text(item.quota.map { $0.ok ? $0.text : ($0.error ?? "失败") } ?? "未查额度")
+                        Text(item.quota.map { $0.ok ? $0.listDisplayText : ($0.error ?? "失败") } ?? "未查额度")
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(quotaColor)
                             .lineLimit(1)
