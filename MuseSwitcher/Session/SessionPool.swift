@@ -28,14 +28,14 @@ final class SessionPool: ObservableObject {
     }
 
     @discardableResult
-    func openAccount(_ account: Account) -> IsolatedSession {
+    func openAccount(_ account: Account, initialURL: String? = nil) -> IsolatedSession {
         if let existing = sessions[account.email] {
             touch(account.email)
             return existing
         }
         evictIfNeeded(reserveSlot: true)
         let rtURL = AppPaths.ensureRuntimeCookie(for: account)
-        let s = IsolatedSession(email: account.email, accountLabel: account.displayName, cookieURL: rtURL, isBlank: false)
+        let s = IsolatedSession(email: account.email, accountLabel: account.displayName, cookieURL: rtURL, isBlank: false, initialURL: initialURL)
         wireCallbacks(s, key: account.email)
         sessions[account.email] = s
         touch(account.email)

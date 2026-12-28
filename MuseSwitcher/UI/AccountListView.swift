@@ -27,6 +27,7 @@ struct AccountListView: View {
     var onResetAccount: (Account) -> Void
     var onExportCookie: (Account) -> Void
     var onRenameAccount: (Account) -> Void
+    var onChangeEmail: (Account) -> Void
     var onDeleteAccount: (Account) -> Void
     var onMoveAccount: (Account, Int) -> Void
 
@@ -155,6 +156,7 @@ struct AccountListView: View {
                                     onReset: { onResetAccount(item.account) },
                                     onExport: { onExportCookie(item.account) },
                                     onRename: { onRenameAccount(item.account) },
+                                    onChangeEmail: { onChangeEmail(item.account) },
                                     onDelete: { onDeleteAccount(item.account) },
                                     onMoveUp: { onMoveAccount(item.account, -1) },
                                     onMoveDown: { onMoveAccount(item.account, +1) }
@@ -192,6 +194,7 @@ private struct AccountCardView: View {
     var onReset: () -> Void
     var onExport: () -> Void
     var onRename: () -> Void
+    var onChangeEmail: () -> Void
     var onDelete: () -> Void
     var onMoveUp: () -> Void
     var onMoveDown: () -> Void
@@ -284,6 +287,9 @@ private struct AccountCardView: View {
                     }
                     Button(action: onRename) {
                         Label("修改备注名", systemImage: "pencil")
+                    }
+                    Button(action: onChangeEmail) {
+                        Label("修改邮箱", systemImage: "at")
                     }
                     if canMoveUp {
                         Button(action: onMoveUp) {

@@ -10,6 +10,8 @@ struct BrowserView: View {
     var onResetAccount: () -> Void
     var onRefreshQuota: () -> Void
     var onExportCookie: () -> Void
+    var onPromoteBlank: () -> Void = {}
+    var onChangeEmail: () -> Void = {}
     var onCloseSession: () -> Void
 
     var body: some View {
@@ -56,12 +58,21 @@ struct BrowserView: View {
                         } label: {
                             Label("保存当前视频", systemImage: "arrow.down.circle")
                         }
-                        if !session.isBlank {
+                        if session.isBlank {
+                            Button(action: onPromoteBlank) {
+                                Label("转为正式账号", systemImage: "person.badge.plus")
+                            }
+                        } else {
                             Button(action: onRefreshQuota) {
                                 Label("刷额度", systemImage: "arrow.clockwise.circle")
                             }
-                            Button(action: onExportCookie) {
-                                Label("导出 Cookie", systemImage: "square.and.arrow.up")
+                        }
+                        Button(action: onExportCookie) {
+                            Label("导出 Cookie", systemImage: "square.and.arrow.up")
+                        }
+                        if !session.isBlank {
+                            Button(action: onChangeEmail) {
+                                Label("修改邮箱", systemImage: "at")
                             }
                             Button(action: onResetAccount) {
                                 Label("清空重登", systemImage: "arrow.counterclockwise")

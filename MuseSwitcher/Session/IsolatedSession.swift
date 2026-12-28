@@ -652,6 +652,7 @@ final class IsolatedSession: NSObject, ObservableObject, Identifiable, WKNavigat
     let accountLabel: String
     let cookieURL: URL?
     let isBlank: Bool
+    private let initialURL: String?
     private let storeID: UUID
     private let dataStore: WKWebsiteDataStore
     private var loginCheckWork: DispatchWorkItem?
@@ -751,11 +752,12 @@ final class IsolatedSession: NSObject, ObservableObject, Identifiable, WKNavigat
         try? "1".write(to: AppPaths.pendingClearMarker(email), atomically: true, encoding: .utf8)
     }
 
-    init(email: String, accountLabel: String, cookieURL: URL? = nil, isBlank: Bool = false) {
+    init(email: String, accountLabel: String, cookieURL: URL? = nil, isBlank: Bool = false, initialURL: String? = nil) {
         self.email = email
         self.accountLabel = accountLabel
         self.cookieURL = cookieURL
         self.isBlank = isBlank
+        self.initialURL = initialURL
         self.storeID = isBlank ? UUID() : Self.identifier(for: email)
         self.dataStore = WKWebsiteDataStore(forIdentifier: self.storeID)
         super.init()
@@ -785,10 +787,19 @@ final class IsolatedSession: NSObject, ObservableObject, Identifiable, WKNavigat
                 try? FileManager.default.removeItem(at: marker)
                 guard let self = self else { return }
                 AppPaths.log("\(self.email): cleared cookies/cache (localStorage & device-id preserved)")
-                self.prepare { self.loadMuse() }
+                self.prepare { self.loadInitial() }
             }
         } else {
-            prepare { self.loadMuse() }
+            prepare { self.loadInitial() }
+        }
+    }
+
+    private func loadInitial() {
+        if let u = initialURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+           u.hasPrefix("http://") || u.hasPrefix("https://") {
+            if !navigate(u) { loadMuse() }
+        } else {
+            loadMuse()
         }
     }
 
@@ -936,6 +947,23 @@ final class IsolatedSession: NSObject, ObservableObject, Identifiable, WKNavigat
                 )
             }
             DispatchQueue.main.async { completion(list) }
+        }
+    }
+
+    func captureLocalStorageIfMuse(completion: @escaping (String?) -> Void) {
+        let host = webView.url?.host?.lowercased() ?? ""
+        guard host.contains("muse.ai") else {
+            DispatchQueue.main.async { completion(nil) }
+            return
+        }
+        webView.evaluateJavaScript("JSON.stringify(Object.fromEntries(Object.entries(localStorage)))") { res, _ in
+            let valid: String?
+            if let json = res as? String, !json.isEmpty, json != "{}" {
+                valid = json
+            } else {
+                valid = nil
+            }
+            DispatchQueue.main.async { completion(valid) }
         }
     }
 

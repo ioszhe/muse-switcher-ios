@@ -112,6 +112,122 @@ struct RenameSheetView: View {
     }
 }
 
+struct PromoteBlankSheetView: View {
+    @Environment(\.dismiss) private var dismiss
+    let existingEmails: [String]
+    @State private var email = ""
+    @State private var name = ""
+    @State private var errorMsg: String? = nil
+    var onSave: (String, String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("邮箱 / 账号标识（例如 user@example.com）", text: $email)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.emailAddress)
+                        .onChange(of: email) { _, _ in errorMsg = nil }
+                    TextField("备注名（可选，留空显示邮箱）", text: $name)
+                        .textInputAutocapitalization(.never)
+                    if let err = errorMsg {
+                        Text(err)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                } footer: {
+                    Text("将当前空白隔离页的 Cookie 与 localStorage（muse.ai）保存为正式持久化账号，后续自动落盘到 imported_cookies/ 与 runtime_cookies/。")
+                }
+            }
+            .navigationTitle("改邮箱并转为正式账号")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存并转换") {
+                        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if trimmed.isEmpty {
+                            errorMsg = "邮箱 / 账号标识不能为空"
+                            return
+                        }
+                        if existingEmails.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                            errorMsg = "邮箱已存在：\(trimmed)"
+                            return
+                        }
+                        onSave(trimmed, name.trimmingCharacters(in: .whitespacesAndNewlines))
+                        dismiss()
+                    }
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+struct ChangeEmailSheetView: View {
+    @Environment(\.dismiss) private var dismiss
+    let currentEmail: String
+    let existingEmails: [String]
+    @State private var email: String
+    @State private var errorMsg: String? = nil
+    var onSave: (String) -> Void
+
+    init(currentEmail: String, existingEmails: [String], onSave: @escaping (String) -> Void) {
+        self.currentEmail = currentEmail
+        self.existingEmails = existingEmails
+        self._email = State(initialValue: currentEmail)
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("新邮箱 / 账号标识", text: $email)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.emailAddress)
+                        .onChange(of: email) { _, _ in errorMsg = nil }
+                    if let err = errorMsg {
+                        Text(err)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                } footer: {
+                    Text("将同步迁移该账号的 Cookie 文件、localStorage（设备 ID）与额度缓存，并释放旧的隔离数据存储。")
+                }
+            }
+            .navigationTitle("修改邮箱（账号标识）")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if trimmed.isEmpty {
+                            errorMsg = "邮箱 / 账号标识不能为空"
+                            return
+                        }
+                        if trimmed != currentEmail &&
+                            existingEmails.contains(where: { $0 != currentEmail && $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                            errorMsg = "邮箱已存在：\(trimmed)"
+                            return
+                        }
+                        onSave(trimmed)
+                        dismiss()
+                    }
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
+
 struct SettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var keepAlive: Int

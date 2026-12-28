@@ -38,7 +38,7 @@ jobs:
           if [[ "$TAG" == v* ]]; then
             IPA="muse-switcher-ios-${TAG}-unsigned.ipa"
           else
-            IPA="muse-switcher-ios-v2.0.2-unsigned.ipa"
+            IPA="muse-switcher-ios-v2.0.4-unsigned.ipa"
           fi
           mkdir -p dist/Payload
           cp -R build/DerivedData/Build/Products/Release-iphoneos/MuseSwitcher.app dist/Payload/
@@ -63,18 +63,18 @@ jobs:
           cat <<EOF > /tmp/release-notes.md
           ## 更新内容 (${TAG})
 
-          - **支持隔离页与弹窗保存视频**：
-            - 新增 \`WebDownloadManager\`，接入 \`WKNavigationDelegate\` 下载策略与 \`WKDownloadDelegate\`
-            - 拦截 \`blob:\` / \`data:\`（读取期间延迟 \`revokeObjectURL\`，1 MB 分块写临时文件）与跨域 \`<a download>\`
-            - 下载完成后拉起系统分享面板（已适配 iPad popover），可直接「存储视频」到相册或「存储到文件」
-            - 浏览器菜单新增「保存当前视频」入口；弹窗直接打开视频地址/视频 MIME 时显示下载按钮
-          - 保留 \`WKWebsiteDataStore(forIdentifier:)\` 独立隔离、\`meta.com\` 弹窗同步、「清空重登」保留设备 ID、额度查询等既有功能
+          - **空白隔离页支持导出 Cookie 与转为正式账号**：
+            - 空白隔离页支持导出当前会话 Cookie，并同步保存 \`localStorage\` 设备 ID（\`hatch:debug:device-id\`）
+            - 新增「改邮箱并转为正式账号」面板（支持填写新邮箱/标识与可选备注名）
+          - **支持修改账号邮箱**：正式账号菜单新增「修改邮箱」
+          - 保留 \`WKWebsiteDataStore(forIdentifier:)\` 独立隔离、\`meta.com\` 弹窗同步、视频下载、「清空重登」保留设备 ID、额度查询等既有功能
 
           ### 安装说明
           - 附件为未签名 IPA（\`${IPA_NAME}\`），需自签或通过 TrollStore / AltStore / Sideloadly 安装到 iOS 17.0+ 设备
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "dist/${IPA_NAME}" --clobber
+            gh release edit "$TAG" --title "上号器 ${VER} (iOS)" --notes-file /tmp/release-notes.md
           else
             gh release create "$TAG" "dist/${IPA_NAME}" \
               --title "上号器 ${VER} (iOS)" \

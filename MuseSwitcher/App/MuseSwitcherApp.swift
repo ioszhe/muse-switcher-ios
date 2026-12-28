@@ -22,6 +22,8 @@ struct MuseSwitcherApp: App {
     @State private var showSettingsSheet = false
     @State private var showLogsSheet = false
     @State private var renameTarget: Account? = nil
+    @State private var changeEmailTarget: Account? = nil
+    @State private var promoteTargetSession: IsolatedSession? = nil
     @State private var resetTarget: Account? = nil
     @State private var deleteTarget: Account? = nil
 
@@ -44,7 +46,21 @@ struct MuseSwitcherApp: App {
                             if let acc = currentAcc { refreshSingleQuota(acc) }
                         },
                         onExportCookie: {
-                            if let acc = currentAcc { exportCookie(for: acc) }
+                            if let acc = currentAcc {
+                                exportCookie(for: acc)
+                            } else if session.isBlank {
+                                exportCookie(from: session)
+                            }
+                        },
+                        onPromoteBlank: {
+                            if session.isBlank {
+                                promoteTargetSession = session
+                            }
+                        },
+                        onChangeEmail: {
+                            if let acc = currentAcc {
+                                changeEmailTarget = acc
+                            }
                         },
                         onCloseSession: {
                             pool.closeSession(session.email, persist: !session.isBlank)
@@ -78,6 +94,7 @@ struct MuseSwitcherApp: App {
                         onResetAccount: { resetTarget = $0 },
                         onExportCookie: { exportCookie(for: $0) },
                         onRenameAccount: { renameTarget = $0 },
+                        onChangeEmail: { changeEmailTarget = $0 },
                         onDeleteAccount: { deleteTarget = $0 },
                         onMoveAccount: { acc, delta in moveAccount(acc, delta: delta) }
                     )
@@ -120,6 +137,16 @@ struct MuseSwitcherApp: App {
                         accounts[idx].name = newName.isEmpty ? nil : newName
                         StoreService.saveAccounts(accounts)
                     }
+                }
+            }
+            .sheet(item: $changeEmailTarget) { acc in
+                ChangeEmailSheetView(currentEmail: acc.email, existingEmails: accounts.map { $0.email }) { newEmail in
+                    renameEmail(account: acc, newEmail: newEmail)
+                }
+            }
+            .sheet(item: $promoteTargetSession) { blankSession in
+                PromoteBlankSheetView(existingEmails: accounts.map { $0.email }) { newEmail, customName in
+                    promoteBlank(session: blankSession, newEmail: newEmail, customName: customName)
                 }
             }
             .sheet(isPresented: $showSettingsSheet) {
@@ -310,6 +337,125 @@ struct MuseSwitcherApp: App {
         exportDoc = CookieExportDocument(text: StoreService.serializeCookies(cookies))
         exportFilename = "\(account.email).txt"
         showFileExporter = true
+    }
+
+    private func exportCookie(from session: IsolatedSession) {
+        session.exportCookies { cookies in
+            exportDoc = CookieExportDocument(text: StoreService.serializeCookies(cookies))
+            exportFilename = "\(session.email).txt"
+            showFileExporter = true
+        }
+    }
+
+    private func promoteBlank(session: IsolatedSession, newEmail: String, customName: String) {
+        let cur = session.currentURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resumeURL = (cur.hasPrefix("http://") || cur.hasPrefix("https://")) ? cur : nil
+        session.exportCookies { cookies in
+            session.captureLocalStorageIfMuse { lsJSON in
+                let impURL = AppPaths.importedCookieURL(newEmail)
+                let rtURL = AppPaths.runtimeCookieURL(newEmail)
+                StoreService.saveCookies(cookies, to: impURL)
+                StoreService.saveCookies(cookies, to: rtURL)
+                if let ls = lsJSON, !ls.isEmpty, ls != "{}" {
+                    StoreService.saveLocalStorageJSON(newEmail, json: ls)
+                }
+                let newAcc = Account(
+                    email: newEmail,
+                    type: "cookie",
+                    secret: impURL.path,
+                    lastUsed: Date().timeIntervalSince1970,
+                    name: customName.isEmpty ? nil : customName
+                )
+                accounts.append(newAcc)
+                StoreService.saveAccounts(accounts)
+                pool.closeSession(session.email, persist: false)
+                let opened = pool.openAccount(newAcc, initialURL: resumeURL)
+                activeSessionKey = opened.email
+                pool.statusMessage = "已转为正式账号 \(newEmail)（\(cookies.count) 条 Cookie）"
+            }
+        }
+    }
+
+    private func renameEmail(account: Account, newEmail: String) {
+        let oldEmail = account.email
+        guard oldEmail != newEmail else { return }
+        let live = pool.session(for: oldEmail)
+        let wasOpen = live != nil
+        let cur = live?.currentURL.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let resumeURL = (cur.hasPrefix("http://") || cur.hasPrefix("https://")) ? cur : nil
+
+        let finish: ([CookieItem]?, String?) -> Void = { liveCookies, lsJSON in
+            let fm = FileManager.default
+            let oldImp = AppPaths.importedCookieURL(oldEmail)
+            let newImp = AppPaths.importedCookieURL(newEmail)
+            let oldRt = AppPaths.runtimeCookieURL(oldEmail)
+            let newRt = AppPaths.runtimeCookieURL(newEmail)
+            var newSecret = account.secret
+
+            if account.type == "cookie" {
+                if let cookies = liveCookies, !cookies.isEmpty {
+                    StoreService.saveCookies(cookies, to: newImp)
+                    StoreService.saveCookies(cookies, to: newRt)
+                } else {
+                    if fm.fileExists(atPath: oldImp.path) {
+                        try? fm.removeItem(at: newImp)
+                        try? fm.copyItem(at: oldImp, to: newImp)
+                    }
+                    if fm.fileExists(atPath: oldRt.path) {
+                        try? fm.removeItem(at: newRt)
+                        try? fm.copyItem(at: oldRt, to: newRt)
+                    } else if fm.fileExists(atPath: newImp.path) {
+                        try? fm.removeItem(at: newRt)
+                        try? fm.copyItem(at: newImp, to: newRt)
+                    }
+                }
+                if account.secret == oldImp.path || account.secret.isEmpty {
+                    newSecret = newImp.path
+                }
+            }
+
+            if let ls = lsJSON, !ls.isEmpty, ls != "{}" {
+                StoreService.saveLocalStorageJSON(newEmail, json: ls)
+            } else {
+                let oldLs = AppPaths.localStorageURL(oldEmail)
+                let newLs = AppPaths.localStorageURL(newEmail)
+                if fm.fileExists(atPath: oldLs.path) {
+                    try? fm.removeItem(at: newLs)
+                    try? fm.copyItem(at: oldLs, to: newLs)
+                }
+            }
+
+            pool.deleteAccountData(oldEmail)
+            var updated = account
+            updated.email = newEmail
+            updated.secret = newSecret
+            if let idx = accounts.firstIndex(where: { $0.email == oldEmail }) {
+                accounts[idx] = updated
+                StoreService.saveAccounts(accounts)
+            }
+            if let q = quotas.removeValue(forKey: oldEmail) {
+                quotas[newEmail] = q
+                QuotaService.saveCached(quotas)
+            }
+            refreshRevision += 1
+            if wasOpen && account.type == "cookie" {
+                let reopened = pool.openAccount(updated, initialURL: resumeURL)
+                activeSessionKey = reopened.email
+            } else if activeSessionKey == oldEmail {
+                activeSessionKey = nil
+            }
+            pool.statusMessage = "已将邮箱修改为 \(newEmail)"
+        }
+
+        if let session = live {
+            session.exportCookies { cookies in
+                session.captureLocalStorageIfMuse { lsJSON in
+                    finish(cookies, lsJSON)
+                }
+            }
+        } else {
+            finish(nil, nil)
+        }
     }
 
     private func refreshSingleQuota(_ account: Account) {
