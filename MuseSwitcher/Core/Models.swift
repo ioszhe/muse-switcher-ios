@@ -7,15 +7,60 @@ struct Account: Identifiable, Codable, Equatable {
     var secret: String = ""
     var profileId: String = ""
     var lastUsed: TimeInterval = 0
+    var updatedAt: TimeInterval = 0
     var name: String? = nil
+    var createdBy: String? = nil
+    var site: String? = nil
+    var homeUrl: String? = nil
+    var googleApps: [String]? = nil
     var password: String? = nil
     var clientId: String? = nil
     var refreshToken: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case email, type, secret, profileId, lastUsed, name, password
+        case email, type, secret, profileId, lastUsed, updatedAt, name, createdBy, site, homeUrl, password
+        case googleApps = "apps"
         case clientId = "client_id"
         case refreshToken = "refresh_token"
+    }
+
+    init(email: String, type: String = "cookie", secret: String = "", profileId: String = "",
+         lastUsed: TimeInterval = 0, updatedAt: TimeInterval = 0, name: String? = nil,
+         createdBy: String? = nil, site: String? = nil, homeUrl: String? = nil,
+         googleApps: [String]? = nil, password: String? = nil,
+         clientId: String? = nil, refreshToken: String? = nil) {
+        self.email = email
+        self.type = type
+        self.secret = secret
+        self.profileId = profileId
+        self.lastUsed = lastUsed
+        self.updatedAt = updatedAt
+        self.name = name
+        self.createdBy = createdBy
+        self.site = site
+        self.homeUrl = homeUrl
+        self.googleApps = googleApps
+        self.password = password
+        self.clientId = clientId
+        self.refreshToken = refreshToken
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        email = try c.decode(String.self, forKey: .email)
+        type = try c.decodeIfPresent(String.self, forKey: .type) ?? "cookie"
+        secret = try c.decodeIfPresent(String.self, forKey: .secret) ?? ""
+        profileId = try c.decodeIfPresent(String.self, forKey: .profileId) ?? ""
+        lastUsed = try c.decodeIfPresent(TimeInterval.self, forKey: .lastUsed) ?? 0
+        updatedAt = try c.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? 0
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        createdBy = try c.decodeIfPresent(String.self, forKey: .createdBy)
+        site = try c.decodeIfPresent(String.self, forKey: .site)
+        homeUrl = try c.decodeIfPresent(String.self, forKey: .homeUrl)
+        googleApps = try c.decodeIfPresent([String].self, forKey: .googleApps)
+        password = try c.decodeIfPresent(String.self, forKey: .password)
+        clientId = try c.decodeIfPresent(String.self, forKey: .clientId)
+        refreshToken = try c.decodeIfPresent(String.self, forKey: .refreshToken)
     }
 
     var displayName: String {
@@ -28,9 +73,23 @@ struct Account: Identifiable, Codable, Equatable {
 
 struct AppConfig: Codable {
     var keepAlive: Int = 2
+    var cookieDomains: [String] = ["muse.ai", "meta.com"]
 
     enum CodingKeys: String, CodingKey {
         case keepAlive = "KeepAlive"
+        case cookieDomains = "CookieDomains"
+    }
+
+    init(keepAlive: Int = 2, cookieDomains: [String] = ["muse.ai", "meta.com"]) {
+        self.keepAlive = keepAlive
+        self.cookieDomains = cookieDomains
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        keepAlive = try c.decodeIfPresent(Int.self, forKey: .keepAlive) ?? 2
+        let ds = try c.decodeIfPresent([String].self, forKey: .cookieDomains) ?? []
+        cookieDomains = ds.isEmpty ? ["muse.ai", "meta.com"] : ds
     }
 }
 
@@ -42,6 +101,7 @@ struct QuotaInfo: Codable, Equatable {
     var detail: String = ""
     var extra: String = ""
     var status: String = ""
+    var source: String? = nil
     var ts: TimeInterval = 0
     var error: String? = nil
 

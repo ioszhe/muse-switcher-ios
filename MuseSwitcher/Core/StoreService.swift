@@ -30,7 +30,7 @@ enum StoreService {
               let cfg = try? JSONDecoder().decode(AppConfig.self, from: data) else {
             return AppConfig(keepAlive: 2)
         }
-        return AppConfig(keepAlive: min(max(cfg.keepAlive, 1), 10))
+        return AppConfig(keepAlive: min(max(cfg.keepAlive, 1), 10), cookieDomains: cfg.cookieDomains)
     }
 
     static func saveConfig(_ config: AppConfig) {
@@ -39,6 +39,55 @@ enum StoreService {
         if let data = try? enc.encode(config) {
             try? data.write(to: AppPaths.configFile, options: .atomic)
         }
+    }
+
+    static func loadSyncMeta() -> (deleted: [String: Int64], lastSyncAt: Int64, orderUpdatedAt: Int64) {
+        guard let data = try? Data(contentsOf: AppPaths.syncMetaFile),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return ([:], 0, 0)
+        }
+        var del: [String: Int64] = [:]
+        if let rawDel = obj["deleted"] as? [String: Any] {
+            for (k, v) in rawDel {
+                if let n = v as? NSNumber { del[k] = n.int64Value }
+            }
+        }
+        let last = (obj["lastSyncAt"] as? NSNumber)?.int64Value ?? 0
+        let ord = (obj["orderUpdatedAt"] as? NSNumber)?.int64Value ?? 0
+        return (del, last, ord)
+    }
+
+    static func saveSyncMeta(deleted: [String: Int64], lastSyncAt: Int64? = nil, orderUpdatedAt: Int64? = nil) {
+        let cur = loadSyncMeta()
+        var obj: [String: Any] = [
+            "deleted": deleted,
+            "lastSyncAt": lastSyncAt ?? cur.lastSyncAt,
+            "orderUpdatedAt": orderUpdatedAt ?? cur.orderUpdatedAt,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted]) {
+            try? data.write(to: AppPaths.syncMetaFile, options: .atomic)
+        }
+    }
+
+    static func recordDeleted(_ email: String, ts: Int64? = nil) {
+        guard !email.isEmpty else { return }
+        var m = loadSyncMeta()
+        m.deleted[email] = ts ?? Int64(Date().timeIntervalSince1970)
+        saveSyncMeta(deleted: m.deleted, lastSyncAt: m.lastSyncAt, orderUpdatedAt: m.orderUpdatedAt)
+    }
+
+    static func clearDeleted(_ email: String) {
+        guard !email.isEmpty else { return }
+        var m = loadSyncMeta()
+        if m.deleted.removeValue(forKey: email) != nil {
+            saveSyncMeta(deleted: m.deleted, lastSyncAt: m.lastSyncAt, orderUpdatedAt: m.orderUpdatedAt)
+        }
+    }
+
+    static func touchOrderUpdated(ts: Int64? = nil) {
+        let m = loadSyncMeta()
+        let next = ts ?? max(Int64(Date().timeIntervalSince1970), m.orderUpdatedAt + 1)
+        saveSyncMeta(deleted: m.deleted, lastSyncAt: m.lastSyncAt, orderUpdatedAt: next)
     }
 
     static func parseAccountLine(_ rawLine: String) -> Account? {

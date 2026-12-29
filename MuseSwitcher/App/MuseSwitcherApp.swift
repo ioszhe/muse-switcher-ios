@@ -8,6 +8,7 @@ struct MuseSwitcherApp: App {
 
     @State private var accounts: [Account] = StoreService.loadAccounts()
     @State private var quotas: [String: QuotaInfo] = QuotaService.loadCached()
+    @State private var appConfig: AppConfig = StoreService.loadConfig()
     @State private var keepAlive: Int = StoreService.loadConfig().keepAlive
     @State private var searchQuery: String = ""
     @State private var activeSessionKey: String? = nil
@@ -15,6 +16,11 @@ struct MuseSwitcherApp: App {
     @State private var refreshRevision = 0
 
     @State private var showImportSheet = false
+    @State private var showWebDavSheet = false
+    @State private var webDavConfig: WebDavConfig = WebDavConfig.load()
+    @State private var webDavWorking = false
+    @State private var webDavStatus = ""
+    @State private var webDavIsError = false
     @State private var showFileImporter = false
     @State private var showFileExporter = false
     @State private var exportDoc = CookieExportDocument(text: "[]")
@@ -88,6 +94,12 @@ struct MuseSwitcherApp: App {
                             activeSessionKey = s.email
                         },
                         onOpenImport: { showImportSheet = true },
+                        onOpenSync: {
+                            webDavConfig = WebDavConfig.load()
+                            webDavStatus = ""
+                            webDavIsError = false
+                            showWebDavSheet = true
+                        },
                         onOpenSettings: { showSettingsSheet = true },
                         onRefreshAccounts: { refreshAccountsStatus() },
                         onRefreshSingleQuota: { refreshSingleQuota($0) },
@@ -105,7 +117,8 @@ struct MuseSwitcherApp: App {
             }
             .onChange(of: keepAlive) { _, next in
                 pool.keepAlive = next
-                StoreService.saveConfig(AppConfig(keepAlive: next))
+                appConfig.keepAlive = next
+                StoreService.saveConfig(appConfig)
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background || phase == .inactive {
@@ -131,10 +144,33 @@ struct MuseSwitcherApp: App {
                     onImportPaste: { hint, raw in importFromText(emailHint: hint, rawText: raw) }
                 )
             }
+            .sheet(isPresented: $showWebDavSheet) {
+                WebDavSyncSheet(
+                    config: webDavConfig,
+                    isWorking: webDavWorking,
+                    statusText: webDavStatus,
+                    isError: webDavIsError,
+                    onSave: { cfg in
+                        webDavConfig = cfg
+                        do {
+                            try cfg.save()
+                            webDavIsError = false
+                            webDavStatus = "已保存到本机"
+                        } catch {
+                            webDavIsError = true
+                            webDavStatus = "保存失败：\(error.localizedDescription)"
+                        }
+                    },
+                    onTest: { cfg in testWebDav(cfg) },
+                    onPull: { cfg in pullWebDav(cfg) },
+                    onPush: { cfg, force in pushWebDav(cfg, forceOverwrite: force) }
+                )
+            }
             .sheet(item: $renameTarget) { acc in
                 RenameSheetView(email: acc.email, name: acc.name ?? "") { newName in
                     if let idx = accounts.firstIndex(where: { $0.email == acc.email }) {
                         accounts[idx].name = newName.isEmpty ? nil : newName
+                        accounts[idx].updatedAt = Date().timeIntervalSince1970
                         StoreService.saveAccounts(accounts)
                     }
                 }
@@ -206,6 +242,7 @@ struct MuseSwitcherApp: App {
                     deleteTarget = nil
                     if activeSessionKey == acc.email { activeSessionKey = nil }
                     pool.deleteAccountData(acc.email)
+                    StoreService.recordDeleted(acc.email)
                     accounts.removeAll { $0.email == acc.email }
                     quotas.removeValue(forKey: acc.email)
                     StoreService.saveAccounts(accounts)
@@ -256,11 +293,14 @@ struct MuseSwitcherApp: App {
         StoreService.saveCookies(cookies, to: impURL)
         StoreService.saveCookies(cookies, to: rtURL)
 
+        let now = Date().timeIntervalSince1970
+        StoreService.clearDeleted(cleanEmail)
         if let idx = accounts.firstIndex(where: { $0.email.caseInsensitiveCompare(cleanEmail) == .orderedSame }) {
             accounts[idx].type = "cookie"
             accounts[idx].secret = impURL.path
+            accounts[idx].updatedAt = now
         } else {
-            accounts.append(Account(email: cleanEmail, type: "cookie", secret: impURL.path))
+            accounts.append(Account(email: cleanEmail, type: "cookie", secret: impURL.path, updatedAt: now, createdBy: WebDavConfig.load().effectiveDeviceName))
         }
         StoreService.saveAccounts(accounts)
         return true
@@ -364,7 +404,9 @@ struct MuseSwitcherApp: App {
                     type: "cookie",
                     secret: impURL.path,
                     lastUsed: Date().timeIntervalSince1970,
-                    name: customName.isEmpty ? nil : customName
+                    updatedAt: Date().timeIntervalSince1970,
+                    name: customName.isEmpty ? nil : customName,
+                    createdBy: WebDavConfig.load().effectiveDeviceName
                 )
                 accounts.append(newAcc)
                 StoreService.saveAccounts(accounts)
@@ -426,9 +468,12 @@ struct MuseSwitcherApp: App {
             }
 
             pool.deleteAccountData(oldEmail)
+            StoreService.recordDeleted(oldEmail)
+            StoreService.clearDeleted(newEmail)
             var updated = account
             updated.email = newEmail
             updated.secret = newSecret
+            updated.updatedAt = Date().timeIntervalSince1970
             if let idx = accounts.firstIndex(where: { $0.email == oldEmail }) {
                 accounts[idx] = updated
                 StoreService.saveAccounts(accounts)
@@ -499,5 +544,101 @@ struct MuseSwitcherApp: App {
         guard accounts.indices.contains(target) else { return }
         accounts.swapAt(idx, target)
         StoreService.saveAccounts(accounts)
+        StoreService.touchOrderUpdated()
+    }
+
+    private func testWebDav(_ cfg: WebDavConfig) {
+        webDavWorking = true; webDavIsError = false; webDavStatus = "正在测试连接…"
+        Task {
+            do {
+                let msg = try await WebDavSyncService.testConnection(cfg: cfg)
+                webDavWorking = false; webDavIsError = false; webDavStatus = msg
+            } catch {
+                webDavWorking = false; webDavIsError = true; webDavStatus = error.localizedDescription
+            }
+        }
+    }
+
+    private func applySyncResult(_ r: SyncMergeResult) {
+        for em in r.changedEmails where pool.hasSession(em) {
+            pool.closeSession(em, persist: false)
+            if activeSessionKey == em { activeSessionKey = nil }
+        }
+        accounts = r.accounts
+        appConfig = r.config
+        keepAlive = r.config.keepAlive
+        quotas = r.quotas
+        refreshRevision += 1
+        pool.statusMessage = "同步完成：\(r.summary)"
+    }
+
+    private func pullWebDav(_ cfg: WebDavConfig) {
+        webDavWorking = true; webDavIsError = false; webDavStatus = "正在拉取…"
+        Task {
+            do {
+                guard let blob = try await WebDavSyncService.download(cfg: cfg) else {
+                    webDavWorking = false; webDavIsError = true
+                    webDavStatus = WebDavError.missingRemoteFile.localizedDescription
+                    return
+                }
+                let localAccs = accounts, localCfg = appConfig, localQ = quotas
+                let r = try await Task.detached(priority: .userInitiated) {
+                    let json = try MuseSyncCrypto.decrypt(blob: blob, password: cfg.syncPassword)
+                    return try WebDavSyncService.mergeManifest(
+                        remoteData: json, localAccounts: localAccs, localConfig: localCfg,
+                        localQuotas: localQ, applyRemoteOrderIfUntracked: true
+                    )
+                }.value
+                applySyncResult(r)
+                var updated = cfg; updated.lastSyncAt = r.lastSyncAt
+                webDavConfig = updated; try? updated.save()
+                webDavWorking = false; webDavIsError = false
+                webDavStatus = "拉取成功（\(r.summary)）"
+            } catch {
+                webDavWorking = false; webDavIsError = true; webDavStatus = error.localizedDescription
+            }
+        }
+    }
+
+    private func pushWebDav(_ cfg: WebDavConfig, forceOverwrite: Bool) {
+        webDavWorking = true; webDavIsError = false
+        webDavStatus = forceOverwrite ? "正在覆盖上传…" : "正在保存 Cookie 并合并上传…"
+        pool.persistAll()
+        Task {
+            do {
+                var prefix = "首次上传成功："
+                if !forceOverwrite {
+                    if let existing = try await WebDavSyncService.download(cfg: cfg) {
+                        let localAccs = accounts, localCfg = appConfig, localQ = quotas
+                        let r = try await Task.detached(priority: .userInitiated) {
+                            let json = try MuseSyncCrypto.decrypt(blob: existing, password: cfg.syncPassword)
+                            return try WebDavSyncService.mergeManifest(
+                                remoteData: json, localAccounts: localAccs, localConfig: localCfg, localQuotas: localQ
+                            )
+                        }.value
+                        applySyncResult(r)
+                        prefix = "合并（\(r.summary)）并"
+                    }
+                } else {
+                    prefix = "覆盖上传成功："
+                }
+                let curAccs = accounts, curCfg = appConfig, curQ = quotas
+                let (enc, count, ts) = try await Task.detached(priority: .userInitiated) { () -> (Data, Int, Int64) in
+                    let data = try WebDavSyncService.buildManifest(accounts: curAccs, config: curCfg, quotas: curQ, deviceName: cfg.effectiveDeviceName, bumpOrder: forceOverwrite)
+                    let enc = try MuseSyncCrypto.encrypt(jsonData: data, password: cfg.syncPassword)
+                    let cnt = curAccs.filter { $0.type != "blank" }.count
+                    return (enc, cnt, Int64(Date().timeIntervalSince1970))
+                }.value
+                try await WebDavSyncService.upload(cfg: cfg, data: enc)
+                let kb = String(format: "%.1f KB", Double(enc.count) / 1024.0)
+                let msg = "\(prefix)已上传 \(count) 个账号（\(kb)）"
+                var updated = cfg; updated.lastSyncAt = ts
+                webDavConfig = updated; try? updated.save()
+                webDavWorking = false; webDavIsError = false
+                webDavStatus = msg; pool.statusMessage = msg
+            } catch {
+                webDavWorking = false; webDavIsError = true; webDavStatus = error.localizedDescription
+            }
+        }
     }
 }

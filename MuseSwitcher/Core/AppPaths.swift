@@ -13,6 +13,7 @@ enum AppPaths {
     static var accountsFile: URL { dataDir.appendingPathComponent("accounts.json") }
     static var configFile: URL { dataDir.appendingPathComponent("config.json") }
     static var quotasFile: URL { dataDir.appendingPathComponent("quotas.json") }
+    static var syncMetaFile: URL { dataDir.appendingPathComponent("sync_meta.json") }
     static var actionCacheFile: URL { dataDir.appendingPathComponent("quota_action.txt") }
     static var logFile: URL { dataDir.appendingPathComponent("webview.log") }
 

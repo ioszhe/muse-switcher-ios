@@ -21,6 +21,7 @@ struct AccountListView: View {
     var onOpenAccount: (Account) -> Void
     var onOpenBlank: () -> Void
     var onOpenImport: () -> Void
+    var onOpenSync: () -> Void
     var onOpenSettings: () -> Void
     var onRefreshAccounts: () -> Void
     var onRefreshSingleQuota: (Account) -> Void
@@ -83,6 +84,14 @@ struct AccountListView: View {
                             .frame(width: 32, height: 32)
                     }
                     .accessibilityLabel("刷新账号状态")
+
+                    Button(action: onOpenSync) {
+                        Image(systemName: "arrow.triangle.2.circlepath.icloud")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(MuseColors.accentBlue)
+                            .frame(width: 32, height: 32)
+                    }
+                    .accessibilityLabel("WebDAV 同步")
 
                     Button(action: onOpenSettings) {
                         Image(systemName: "gearshape")
@@ -266,6 +275,13 @@ private struct AccountCardView: View {
                             Text("凭证至 \(exp)")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(MuseColors.textMuted)
+                        }
+
+                        if let cb = item.account.createdBy, !cb.isEmpty {
+                            Text("· \(cb)")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(MuseColors.textMuted)
+                                .lineLimit(1)
                         }
                     }
                 }
