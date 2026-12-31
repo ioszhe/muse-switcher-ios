@@ -11,6 +11,7 @@ struct MuseSwitcherApp: App {
     @State private var appConfig: AppConfig = StoreService.loadConfig()
     @State private var keepAlive: Int = StoreService.loadConfig().keepAlive
     @State private var searchQuery: String = ""
+    @State private var selectedSource: String? = nil
     @State private var activeSessionKey: String? = nil
     @State private var isRefreshingQuotas = false
     @State private var refreshRevision = 0
@@ -41,8 +42,14 @@ struct MuseSwitcherApp: App {
                     BrowserView(
                         session: session,
                         onBackToList: {
-                            session.autoPersist()
                             activeSessionKey = nil
+                            if let acc = currentAcc, !session.isBlank {
+                                session.autoPersist {
+                                    refreshSingleQuotaSilently(acc)
+                                }
+                            } else {
+                                session.autoPersist()
+                            }
                         },
                         onCopyURL: { copyURL($0) },
                         onResetAccount: {
@@ -69,8 +76,17 @@ struct MuseSwitcherApp: App {
                             }
                         },
                         onCloseSession: {
-                            pool.closeSession(session.email, persist: !session.isBlank)
                             activeSessionKey = nil
+                            if !session.isBlank {
+                                session.autoPersistCookiesOnly {
+                                    pool.closeSession(session.email, persist: false)
+                                    if let acc = currentAcc {
+                                        refreshSingleQuotaSilently(acc)
+                                    }
+                                }
+                            } else {
+                                pool.closeSession(session.email, persist: false)
+                            }
                         }
                     )
                 } else {
@@ -78,6 +94,8 @@ struct MuseSwitcherApp: App {
                         items: filteredItems,
                         totalCount: accounts.count,
                         activeCount: pool.activeCount,
+                        sourceOptions: sourceOptions,
+                        selectedSource: $selectedSource,
                         searchQuery: $searchQuery,
                         isRefreshingQuotas: isRefreshingQuotas,
                         statusMessage: pool.statusMessage,
@@ -119,6 +137,11 @@ struct MuseSwitcherApp: App {
                 pool.keepAlive = next
                 appConfig.keepAlive = next
                 StoreService.saveConfig(appConfig)
+            }
+            .onChange(of: sourceOptions) { _, next in
+                if let cur = selectedSource, !next.contains(where: { $0.key == cur }) {
+                    selectedSource = nil
+                }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background || phase == .inactive {
@@ -255,13 +278,47 @@ struct MuseSwitcherApp: App {
         }
     }
 
+    private var sourceOptions: [SourceOption] {
+        _ = refreshRevision
+        var counts: [String: Int] = [:]
+        var noneCount = 0
+        for acc in accounts {
+            let cb = (acc.createdBy ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if cb.isEmpty {
+                noneCount += 1
+            } else {
+                counts[cb, default: 0] += 1
+            }
+        }
+        var out = counts.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+            .map { SourceOption(key: $0, label: $0, count: counts[$0] ?? 0) }
+        if noneCount > 0 {
+            out.append(SourceOption(key: sourceNoneKey, label: "无来源", count: noneCount))
+        }
+        return out
+    }
+
+    private var effectiveSource: String? {
+        guard let cur = selectedSource else { return nil }
+        return sourceOptions.contains(where: { $0.key == cur }) ? cur : nil
+    }
+
     private var filteredItems: [AccountRowItem] {
         _ = refreshRevision
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return accounts.filter {
-            q.isEmpty ||
-                $0.email.lowercased().contains(q) ||
-                $0.displayName.lowercased().contains(q)
+        let src = effectiveSource
+        return accounts.filter { acc in
+            let matchSearch = q.isEmpty ||
+                acc.email.lowercased().contains(q) ||
+                acc.displayName.lowercased().contains(q)
+            let cb = (acc.createdBy ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let matchSource: Bool
+            if let src {
+                matchSource = (src == sourceNoneKey) ? cb.isEmpty : (cb == src)
+            } else {
+                matchSource = true
+            }
+            return matchSearch && matchSource
         }.map { acc in
             let rtURL = AppPaths.ensureRuntimeCookie(for: acc)
             let exp = StoreService.deviceExpiry(from: rtURL).map { formatExpiryShort($0.date) }
@@ -514,6 +571,17 @@ struct MuseSwitcherApp: App {
                 pool.statusMessage = "\(account.displayName): \(res.text)"
             } else {
                 pool.statusMessage = "\(account.displayName): \(res.error ?? "失败")"
+            }
+        }
+    }
+
+    private func refreshSingleQuotaSilently(_ account: Account) {
+        guard account.type == "cookie" else { return }
+        Task {
+            let res = await QuotaService.fetchQuota(cookieURL: AppPaths.ensureRuntimeCookie(for: account))
+            if res.ok {
+                quotas[account.email] = res
+                QuotaService.saveCached(quotas)
             }
         }
     }

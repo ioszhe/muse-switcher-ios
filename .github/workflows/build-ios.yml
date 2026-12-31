@@ -38,7 +38,7 @@ jobs:
           if [[ "$TAG" == v* ]]; then
             IPA="muse-switcher-ios-${TAG}-unsigned.ipa"
           else
-            IPA="muse-switcher-ios-v2.0.4-unsigned.ipa"
+            IPA="muse-switcher-ios-v2.0.13-unsigned.ipa"
           fi
           mkdir -p dist/Payload
           cp -R build/DerivedData/Build/Products/Release-iphoneos/MuseSwitcher.app dist/Payload/
@@ -63,12 +63,11 @@ jobs:
           cat <<EOF > /tmp/release-notes.md
           ## 更新内容 (${TAG})
 
-          - **新增 WebDAV 加密跨端同步（Mac / Windows / Android / iOS 通用）**：
-            - 共用 \`.musesync\` 加密格式（\`PBKDF2-HMAC-SHA256\` + \`AES-256-GCM\` + \`gzip\`）
-            - 内置坚果云模板，支持测试连接、拉取合并、推送合并、强制覆盖远端
-            - 完整同步账号列表、分组/标签、Cookie、Muse \`localStorage\`（设备 ID）、额度缓存、删除记录与 **账号顺序**
-            - 新增「本机名称」设置，自动记录每个账号的创建来源（\`createdBy\`）
-          - 保留既有功能：\`WKWebsiteDataStore(forIdentifier:)\` 独立隔离、\`meta.com\` 弹窗同步、视频下载、空白隔离页导出/转正式账号、「清空重登」保留设备 ID、修改邮箱与额度查询
+          - **账号列表显示周限额重置时间**：自动解析周限额重置日期，显示格式为 \`90% used(1月3日)\`（保留剩余 tokens 信息）
+          - **关闭内置页时自动更新额度**：返回列表或关闭会话时先持久化最新 Cookie，再静默刷新该账号额度
+          - **全平台版本对齐至 v${VER}**（Mac / Windows / Android / iOS）
+          - 修复 \`Info.plist\` 版本号未绑定 \`MARKETING_VERSION\` / \`CURRENT_PROJECT_VERSION\` 的问题
+          - 保留 WebDAV 加密跨端同步、来源筛选、\`WKWebsiteDataStore(forIdentifier:)\` 独立隔离、\`meta.com\` 弹窗同步、视频下载、空白隔离页导出/转正式账号、「清空重登」保留设备 ID、修改邮箱与额度查询
 
           ### 安装说明
           - 附件为未签名 IPA（\`${IPA_NAME}\`），需自签或通过 TrollStore / AltStore / Sideloadly 安装到 iOS 17.0+ 设备

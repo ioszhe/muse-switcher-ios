@@ -1,5 +1,18 @@
 import SwiftUI
 
+let sourceNoneKey = "__NONE__"
+
+struct SourceOption: Identifiable, Equatable {
+    let key: String
+    let label: String
+    let count: Int
+    var id: String { key }
+}
+
+private var appVersionLabel: String {
+    (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "2.0.13"
+}
+
 struct AccountRowItem: Identifiable {
     var id: String { account.email }
     let account: Account
@@ -14,6 +27,8 @@ struct AccountListView: View {
     let items: [AccountRowItem]
     let totalCount: Int
     let activeCount: Int
+    let sourceOptions: [SourceOption]
+    @Binding var selectedSource: String?
     @Binding var searchQuery: String
     let isRefreshingQuotas: Bool
     let statusMessage: String
@@ -52,7 +67,7 @@ struct AccountListView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text("上号器 2.0")
+                            Text("上号器 v\(appVersionLabel)")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(MuseColors.textPrimary)
                             Text("iOS")
@@ -134,6 +149,31 @@ struct AccountListView: View {
                 .background(MuseColors.cardBg, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white, lineWidth: 1))
 
+                // 来源筛选（按 createdBy）
+                if !sourceOptions.isEmpty || selectedSource != nil {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            HStack(spacing: 3) {
+                                Image(systemName: "desktopcomputer")
+                                    .font(.system(size: 10.5))
+                                Text("来源")
+                                    .font(.system(size: 11))
+                            }
+                            .foregroundStyle(MuseColors.textMuted)
+                            .padding(.trailing, 2)
+
+                            sourcePill(label: "全部 \(totalCount)", selected: selectedSource == nil) {
+                                selectedSource = nil
+                            }
+                            ForEach(sourceOptions) { opt in
+                                sourcePill(label: "\(opt.label) \(opt.count)", selected: selectedSource == opt.key) {
+                                    selectedSource = opt.key
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 账号列表
                 if items.isEmpty {
                     Spacer()
@@ -158,8 +198,8 @@ struct AccountListView: View {
                             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                                 AccountCardView(
                                     item: item,
-                                    canMoveUp: searchQuery.isEmpty && index > 0,
-                                    canMoveDown: searchQuery.isEmpty && index < items.count - 1,
+                                    canMoveUp: searchQuery.isEmpty && selectedSource == nil && index > 0,
+                                    canMoveDown: searchQuery.isEmpty && selectedSource == nil && index < items.count - 1,
                                     onOpen: { onOpenAccount(item.account) },
                                     onRefreshQuota: { onRefreshSingleQuota(item.account) },
                                     onReset: { onResetAccount(item.account) },
@@ -191,6 +231,22 @@ struct AccountListView: View {
             .padding(.trailing, 18)
             .padding(.bottom, 18)
         }
+    }
+
+    private func sourcePill(label: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 11.5, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? MuseColors.accentBlue : MuseColors.textMuted)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(selected ? MuseColors.accentBlueSoft : MuseColors.cardBg, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(selected ? MuseColors.accentBlue.opacity(0.4) : Color.white, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 

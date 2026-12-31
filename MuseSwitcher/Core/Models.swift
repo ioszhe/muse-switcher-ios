@@ -123,8 +123,55 @@ struct QuotaInfo: Codable, Equatable {
         return nil
     }
 
+    private static let monthMap: [String: Int] = [
+        "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+        "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6,
+        "jul": 7, "july": 7, "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+        "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+    ]
+
+    var weeklyResetLabel: String? {
+        let raw = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        let lines = raw.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        let weeklyLines = lines.filter {
+            let l = $0.lowercased()
+            return l.contains("weekly") || $0.contains("每周")
+        }
+        let target: String
+        if !weeklyLines.isEmpty {
+            target = weeklyLines.joined(separator: " ")
+        } else if raw.contains("当前用量") || raw.contains("当前已用") {
+            return nil
+        } else {
+            target = raw
+        }
+        let enPattern = #"resets?(?:\s+on)?\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})\b"#
+        if let regex = try? NSRegularExpression(pattern: enPattern, options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: target, range: NSRange(target.startIndex..., in: target)),
+           let mr = Range(match.range(at: 1), in: target),
+           let dr = Range(match.range(at: 2), in: target),
+           let m = Self.monthMap[target[mr].lowercased()],
+           let d = Int(target[dr]), (1...31).contains(d) {
+            return "\(m)月\(d)日"
+        }
+        let zhPattern = #"(\d{1,2})月(\d{1,2})日"#
+        if let regex = try? NSRegularExpression(pattern: zhPattern),
+           let match = regex.firstMatch(in: target, range: NSRange(target.startIndex..., in: target)),
+           let mr = Range(match.range(at: 1), in: target),
+           let dr = Range(match.range(at: 2), in: target),
+           let m = Int(target[mr]), (1...12).contains(m),
+           let d = Int(target[dr]), (1...31).contains(d) {
+            return "\(m)月\(d)日"
+        }
+        return nil
+    }
+
     var listDisplayText: String {
-        let base = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var base = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !base.isEmpty, let reset = weeklyResetLabel, !base.contains(reset) {
+            base = "\(base)(\(reset))"
+        }
         if let rem = remainingTokensLabel {
             return base.isEmpty ? rem : "\(base) · \(rem)"
         }
