@@ -10,7 +10,7 @@ struct SourceOption: Identifiable, Equatable {
 }
 
 private var appVersionLabel: String {
-    (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "2.0.13"
+    (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "2.0.14"
 }
 
 struct AccountRowItem: Identifiable {

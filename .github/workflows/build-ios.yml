@@ -38,7 +38,7 @@ jobs:
           if [[ "$TAG" == v* ]]; then
             IPA="muse-switcher-ios-${TAG}-unsigned.ipa"
           else
-            IPA="muse-switcher-ios-v2.0.13-unsigned.ipa"
+            IPA="muse-switcher-ios-v2.0.14-unsigned.ipa"
           fi
           mkdir -p dist/Payload
           cp -R build/DerivedData/Build/Products/Release-iphoneos/MuseSwitcher.app dist/Payload/
@@ -63,6 +63,7 @@ jobs:
           cat <<EOF > /tmp/release-notes.md
           ## 更新内容 (${TAG})
 
+          - **保存上次来源筛选状态**：重启后自动恢复上次选中的来源筛选
           - **账号列表显示周限额重置时间**：自动解析周限额重置日期，显示格式为 \`90% used(1月3日)\`（保留剩余 tokens 信息）
           - **关闭内置页时自动更新额度**：返回列表或关闭会话时先持久化最新 Cookie，再静默刷新该账号额度
           - **全平台版本对齐至 v${VER}**（Mac / Windows / Android / iOS）

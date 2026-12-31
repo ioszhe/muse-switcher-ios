@@ -11,7 +11,10 @@ struct MuseSwitcherApp: App {
     @State private var appConfig: AppConfig = StoreService.loadConfig()
     @State private var keepAlive: Int = StoreService.loadConfig().keepAlive
     @State private var searchQuery: String = ""
-    @State private var selectedSource: String? = nil
+    @State private var selectedSource: String? = {
+        let raw = (UserDefaults.standard.string(forKey: "ui.selectedSource") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.isEmpty ? nil : raw
+    }()
     @State private var activeSessionKey: String? = nil
     @State private var isRefreshingQuotas = false
     @State private var refreshRevision = 0
@@ -139,8 +142,15 @@ struct MuseSwitcherApp: App {
                 StoreService.saveConfig(appConfig)
             }
             .onChange(of: sourceOptions) { _, next in
-                if let cur = selectedSource, !next.contains(where: { $0.key == cur }) {
+                if !accounts.isEmpty, let cur = selectedSource, !next.contains(where: { $0.key == cur }) {
                     selectedSource = nil
+                }
+            }
+            .onChange(of: selectedSource) { _, next in
+                if let next = next, !next.isEmpty {
+                    UserDefaults.standard.set(next, forKey: "ui.selectedSource")
+                } else {
+                    UserDefaults.standard.removeObject(forKey: "ui.selectedSource")
                 }
             }
             .onChange(of: scenePhase) { _, phase in
